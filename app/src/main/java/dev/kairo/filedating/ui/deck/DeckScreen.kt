@@ -46,6 +46,7 @@ fun DeckScreen(
     viewModel: DeckViewModel,
     permissionChecker: PermissionChecker,
     exifMetadataReader: ExifMetadataReader,
+    onBack: () -> Unit,
     onOpenQueue: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,6 +84,10 @@ fun DeckScreen(
                 queueCount = uiState.queueCount,
                 queueTotalBytes = uiState.queueTotalBytes,
                 sortOrder = uiState.sortOrder,
+                onBack = {
+                    exoPlayer.pause()
+                    onBack()
+                },
                 onOpenQueue = {
                     exoPlayer.pause()
                     onOpenQueue()

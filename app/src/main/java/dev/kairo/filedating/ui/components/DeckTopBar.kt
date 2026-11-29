@@ -3,6 +3,7 @@ package dev.kairo.filedating.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
@@ -25,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.kairo.filedating.domain.model.SortOrder
 
 /**
- * Top bar of the deck screen with queue badge, sort selector, permissions, and reset history.
+ * Top bar of the deck screen with back button, queue badge, sort selector, permissions, and reset history.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,6 +34,7 @@ fun DeckTopBar(
     queueCount: Int,
     queueTotalBytes: Long,
     sortOrder: SortOrder,
+    onBack: () -> Unit,
     onOpenQueue: () -> Unit,
     onSelectSortOrder: (SortOrder) -> Unit,
     onOpenPermissions: () -> Unit,
@@ -47,6 +49,14 @@ fun DeckTopBar(
                 text = "File-dating",
                 style = MaterialTheme.typography.titleLarge,
             )
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "На главный экран",
+                )
+            }
         },
         actions = {
             QueueSummaryBadge(

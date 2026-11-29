@@ -2,6 +2,7 @@ package dev.kairo.filedating.data.storage
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import dev.kairo.filedating.domain.model.KeepHistorySummary
 import dev.kairo.filedating.domain.repository.KeepHistoryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,13 +44,7 @@ class SqliteKeepHistoryRepository(
         return withContext(Dispatchers.IO) {
             val cutoffMs = nowMs - TTL_MS
             val db = dbHelper.writableDatabase
-
-            // Prune expired records lazily so the table stays compact.
-            db.delete(
-                KeepDatabaseHelper.TABLE_KEPT_ITEMS,
-                "${KeepDatabaseHelper.COL_KEPT_AT_MS} < ?",
-                arrayOf(cutoffMs.toString()),
-            )
+            pruneExpired(db, cutoffMs)
 
             val result = mutableSetOf<String>()
             db.query(
@@ -70,13 +65,51 @@ class SqliteKeepHistoryRepository(
         }
     }
 
+    override suspend fun getHistorySummary(nowMs: Long): KeepHistorySummary {
+        return withContext(Dispatchers.IO) {
+            val cutoffMs = nowMs - TTL_MS
+            val db = dbHelper.writableDatabase
+            pruneExpired(db, cutoffMs)
+
+            db.rawQuery(
+                """
+                SELECT COUNT(*), MAX(${KeepDatabaseHelper.COL_KEPT_AT_MS})
+                FROM ${KeepDatabaseHelper.TABLE_KEPT_ITEMS}
+                WHERE ${KeepDatabaseHelper.COL_KEPT_AT_MS} >= ?
+                """.trimIndent(),
+                arrayOf(cutoffMs.toString()),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val count = cursor.getInt(0)
+                    val latestKeptMs = if (cursor.isNull(1)) null else cursor.getLong(1)
+                    KeepHistorySummary(
+                        activeCount = count,
+                        latestExpirationMs = latestKeptMs?.let { it + TTL_MS },
+                        retentionDays = RETENTION_DAYS,
+                    )
+                } else {
+                    KeepHistorySummary(retentionDays = RETENTION_DAYS)
+                }
+            }
+        }
+    }
+
     override suspend fun clearAll() {
         withContext(Dispatchers.IO) {
             dbHelper.writableDatabase.delete(KeepDatabaseHelper.TABLE_KEPT_ITEMS, null, null)
         }
     }
 
+    private fun pruneExpired(db: SQLiteDatabase, cutoffMs: Long) {
+        db.delete(
+            KeepDatabaseHelper.TABLE_KEPT_ITEMS,
+            "${KeepDatabaseHelper.COL_KEPT_AT_MS} < ?",
+            arrayOf(cutoffMs.toString()),
+        )
+    }
+
     private companion object {
-        val TTL_MS = TimeUnit.DAYS.toMillis(14)
+        const val RETENTION_DAYS = 14
+        val TTL_MS = TimeUnit.DAYS.toMillis(RETENTION_DAYS.toLong())
     }
 }

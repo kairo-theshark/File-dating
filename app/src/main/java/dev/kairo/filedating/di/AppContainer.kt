@@ -1,9 +1,15 @@
 package dev.kairo.filedating.di
 
 import android.content.Context
-import dev.kairo.filedating.data.mock.InMemoryKeepHistoryRepository
-import dev.kairo.filedating.data.mock.MockCategoryScanner
+import dev.kairo.filedating.data.permissions.PermissionChecker
 import dev.kairo.filedating.data.queue.InMemoryDeletionQueueRepository
+import dev.kairo.filedating.data.scanner.AppScanner
+import dev.kairo.filedating.data.scanner.CompositeCategoryScanner
+import dev.kairo.filedating.data.scanner.FileScanner
+import dev.kairo.filedating.data.scanner.PhotoScanner
+import dev.kairo.filedating.data.scanner.VideoScanner
+import dev.kairo.filedating.data.storage.KeepDatabaseHelper
+import dev.kairo.filedating.data.storage.SqliteKeepHistoryRepository
 import dev.kairo.filedating.domain.repository.CategoryScanner
 import dev.kairo.filedating.domain.repository.DeletionQueueRepository
 import dev.kairo.filedating.domain.repository.KeepHistoryRepository
@@ -14,9 +20,22 @@ import dev.kairo.filedating.domain.repository.KeepHistoryRepository
 class AppContainer(context: Context) {
     val applicationContext: Context = context.applicationContext
 
+    val permissionChecker: PermissionChecker = PermissionChecker(applicationContext)
     val deletionQueueRepository: DeletionQueueRepository = InMemoryDeletionQueueRepository()
-    val keepHistoryRepository: KeepHistoryRepository = InMemoryKeepHistoryRepository()
-    val categoryScanner: CategoryScanner = MockCategoryScanner(
+
+    private val keepDbHelper = KeepDatabaseHelper(applicationContext)
+    val keepHistoryRepository: KeepHistoryRepository = SqliteKeepHistoryRepository(keepDbHelper)
+
+    private val photoScanner = PhotoScanner(applicationContext)
+    private val videoScanner = VideoScanner(applicationContext)
+    private val fileScanner = FileScanner()
+    private val appScanner = AppScanner(applicationContext)
+
+    val categoryScanner: CategoryScanner = CompositeCategoryScanner(
+        photoScanner = photoScanner,
+        videoScanner = videoScanner,
+        fileScanner = fileScanner,
+        appScanner = appScanner,
         keepHistoryRepository = keepHistoryRepository,
         deletionQueueRepository = deletionQueueRepository,
     )

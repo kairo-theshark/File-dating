@@ -25,6 +25,7 @@ fun FileDatingNavHost(appContainer: AppContainer) {
             categoryScanner = appContainer.categoryScanner,
             deletionQueueRepository = appContainer.deletionQueueRepository,
             keepHistoryRepository = appContainer.keepHistoryRepository,
+            permissionChecker = appContainer.permissionChecker,
         ),
     )
 
@@ -36,19 +37,20 @@ fun FileDatingNavHost(appContainer: AppContainer) {
 
     BackHandler(enabled = currentDestination == AppDestination.QUEUE) {
         currentDestination = AppDestination.DECK
-        deckViewModel.refresh()
+        deckViewModel.refreshPermissionsAndReload()
     }
 
     when (currentDestination) {
         AppDestination.DECK -> DeckScreen(
             viewModel = deckViewModel,
+            permissionChecker = appContainer.permissionChecker,
             onOpenQueue = { currentDestination = AppDestination.QUEUE },
         )
         AppDestination.QUEUE -> QueueScreen(
             viewModel = queueViewModel,
             onBack = {
                 currentDestination = AppDestination.DECK
-                deckViewModel.refresh()
+                deckViewModel.refreshPermissionsAndReload()
             },
         )
     }

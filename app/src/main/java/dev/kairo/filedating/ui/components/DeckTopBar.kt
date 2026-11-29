@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.kairo.filedating.domain.model.SortOrder
 
 /**
- * Top bar of the deck screen with queue badge, sort selector, and overflow actions.
+ * Top bar of the deck screen with queue badge, sort selector, permissions, and reset history.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +35,7 @@ fun DeckTopBar(
     sortOrder: SortOrder,
     onOpenQueue: () -> Unit,
     onSelectSortOrder: (SortOrder) -> Unit,
+    onOpenPermissions: () -> Unit,
     onResetKeepHistory: () -> Unit,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
@@ -89,6 +91,16 @@ fun DeckTopBar(
                     expanded = overflowMenuExpanded,
                     onDismissRequest = { overflowMenuExpanded = false },
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Разрешения") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Security, contentDescription = null)
+                        },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            onOpenPermissions()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("Сбросить запомненное") },
                         leadingIcon = {

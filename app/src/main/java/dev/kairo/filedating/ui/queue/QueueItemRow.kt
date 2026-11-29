@@ -27,6 +27,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import dev.kairo.filedating.data.coil.AppIconModel
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.model.QueueEntry
 import dev.kairo.filedating.domain.util.ByteSizeFormatter
@@ -110,7 +111,8 @@ private fun QueueThumbnail(item: CleanableItem) {
         when (item) {
             is CleanableItem.PhotoItem -> ThumbnailImage(item.contentUri, item)
             is CleanableItem.VideoItem -> ThumbnailImage(item.contentUri, item)
-            else -> Icon(
+            is CleanableItem.AppItem -> ThumbnailImage(AppIconModel(item.packageName), item)
+            is CleanableItem.FileItem -> Icon(
                 imageVector = item.category.icon(),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,

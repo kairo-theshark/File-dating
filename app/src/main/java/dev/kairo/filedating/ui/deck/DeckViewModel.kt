@@ -3,6 +3,7 @@ package dev.kairo.filedating.ui.deck
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import dev.kairo.filedating.data.permissions.PermissionChecker
 import dev.kairo.filedating.domain.model.CategoryType
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.model.SortOrder
@@ -18,12 +19,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Coordinates category scanning, swipe decisions, undo stack, and details sheet state.
+ * Coordinates permission checks, category scanning, swipe decisions, undo stack, and details sheet.
  */
 class DeckViewModel(
     private val categoryScanner: CategoryScanner,
     private val deletionQueueRepository: DeletionQueueRepository,
     private val keepHistoryRepository: KeepHistoryRepository,
+    private val permissionChecker: PermissionChecker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DeckUiState())
@@ -33,13 +35,22 @@ class DeckViewModel(
 
     init {
         observeQueue()
+        val initialStatus = computePermissionStatus()
+        val anyGranted = initialStatus.values.any { it }
+        _uiState.update {
+            it.copy(
+                permissionStatus = initialStatus,
+                hasCategoryAccess = initialStatus[it.selectedCategory] == true,
+                showPermissionsSheet = !anyGranted,
+            )
+        }
         loadCurrentCategory()
     }
 
     fun selectCategory(category: CategoryType) {
         if (_uiState.value.selectedCategory == category) return
         _uiState.update { it.copy(selectedCategory = category) }
-        loadCurrentCategory()
+        refreshPermissionsAndReload()
     }
 
     fun selectSortOrder(sortOrder: SortOrder) {
@@ -48,8 +59,24 @@ class DeckViewModel(
         loadCurrentCategory()
     }
 
-    fun refresh() {
+    fun refreshPermissionsAndReload() {
+        val status = computePermissionStatus()
+        val activeCategory = _uiState.value.selectedCategory
+        _uiState.update {
+            it.copy(
+                permissionStatus = status,
+                hasCategoryAccess = status[activeCategory] == true,
+            )
+        }
         loadCurrentCategory()
+    }
+
+    fun openPermissionsSheet() {
+        _uiState.update { it.copy(permissionStatus = computePermissionStatus(), showPermissionsSheet = true) }
+    }
+
+    fun closePermissionsSheet() {
+        _uiState.update { it.copy(showPermissionsSheet = false) }
     }
 
     fun onSwipedLeft(item: CleanableItem) {
@@ -114,6 +141,10 @@ class DeckViewModel(
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    private fun computePermissionStatus(): Map<CategoryType, Boolean> {
+        return CategoryType.entries.associateWith { permissionChecker.hasCategoryAccess(it) }
+    }
+
     private fun observeQueue() {
         viewModelScope.launch {
             deletionQueueRepository.entries.collect { entries ->
@@ -137,13 +168,20 @@ class DeckViewModel(
     }
 
     private fun loadCurrentCategory() {
-        val category = _uiState.value.selectedCategory
-        val sortOrder = _uiState.value.sortOrder
+        val state = _uiState.value
+        if (!state.hasCategoryAccess) {
+            _uiState.update { it.copy(cards = emptyList(), isLoading = false) }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            val scanned = categoryScanner.scanCategory(category = category, sortOrder = sortOrder)
-            _uiState.update { state ->
-                state.copy(
+            val scanned = categoryScanner.scanCategory(
+                category = state.selectedCategory,
+                sortOrder = state.sortOrder,
+            )
+            _uiState.update {
+                it.copy(
                     cards = scanned,
                     isLoading = false,
                 )
@@ -155,6 +193,7 @@ class DeckViewModel(
         private val categoryScanner: CategoryScanner,
         private val deletionQueueRepository: DeletionQueueRepository,
         private val keepHistoryRepository: KeepHistoryRepository,
+        private val permissionChecker: PermissionChecker,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -162,6 +201,7 @@ class DeckViewModel(
                 categoryScanner = categoryScanner,
                 deletionQueueRepository = deletionQueueRepository,
                 keepHistoryRepository = keepHistoryRepository,
+                permissionChecker = permissionChecker,
             ) as T
         }
     }

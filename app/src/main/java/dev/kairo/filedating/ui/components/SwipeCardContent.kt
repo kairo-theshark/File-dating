@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import dev.kairo.filedating.data.coil.AppIconModel
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.util.DateFormatter
 
@@ -88,7 +89,45 @@ private fun CardPreviewBackground(item: CleanableItem) {
         is CleanableItem.PhotoItem -> MediaPreview(model = item.contentUri, item = item)
         is CleanableItem.VideoItem -> MediaPreview(model = item.contentUri, item = item)
         is CleanableItem.FileItem -> FallbackPreview(item = item, badgeText = item.extension.uppercase())
-        is CleanableItem.AppItem -> FallbackPreview(item = item, badgeText = "APK")
+        is CleanableItem.AppItem -> AppPreview(item = item)
+    }
+}
+
+@Composable
+private fun AppPreview(item: CleanableItem.AppItem) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            SubcomposeAsyncImage(
+                model = AppIconModel(item.packageName),
+                contentDescription = item.displayName,
+                modifier = Modifier.size(112.dp),
+                error = {
+                    Icon(
+                        imageVector = item.category.icon(),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(88.dp),
+                    )
+                },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    text = "v${item.versionName}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
     }
 }
 

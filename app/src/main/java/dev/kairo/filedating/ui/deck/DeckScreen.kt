@@ -20,23 +20,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kairo.filedating.data.permissions.PermissionChecker
 import dev.kairo.filedating.ui.components.CategorySelectorBar
 import dev.kairo.filedating.ui.components.DeckBottomActions
 import dev.kairo.filedating.ui.components.DeckTopBar
 import dev.kairo.filedating.ui.components.SwipeDeck
 import dev.kairo.filedating.ui.components.rememberSwipeCardState
 import dev.kairo.filedating.ui.details.ItemDetailsSheet
+import dev.kairo.filedating.ui.permissions.CategoryPermissionGate
+import dev.kairo.filedating.ui.permissions.PermissionsOverviewSheet
+import dev.kairo.filedating.ui.permissions.rememberCategoryPermissionRequester
 
 /**
- * Main screen containing category selector, swipe card stack, undo/action controls, and queue badge.
+ * Main screen containing category selector, permission gate, swipe deck, and action bar.
  */
 @Composable
 fun DeckScreen(
     viewModel: DeckViewModel,
+    permissionChecker: PermissionChecker,
     onOpenQueue: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val requestPermission = rememberCategoryPermissionRequester(
+        permissionChecker = permissionChecker,
+        onPermissionsChanged = viewModel::refreshPermissionsAndReload,
+    )
 
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage ?: return@LaunchedEffect
@@ -44,7 +54,7 @@ fun DeckScreen(
         viewModel.consumeStatusMessage()
     }
 
-    val topItem = uiState.cards.firstOrNull()
+    val topItem = if (uiState.hasCategoryAccess) uiState.cards.firstOrNull() else null
     val topCardState = topItem?.let { rememberSwipeCardState(cardKey = it.id) }
 
     Scaffold(
@@ -56,6 +66,7 @@ fun DeckScreen(
                 sortOrder = uiState.sortOrder,
                 onOpenQueue = onOpenQueue,
                 onSelectSortOrder = viewModel::selectSortOrder,
+                onOpenPermissions = viewModel::openPermissionsSheet,
                 onResetKeepHistory = viewModel::resetKeepHistory,
             )
         },
@@ -75,8 +86,13 @@ fun DeckScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 2.dp),
             ) {
+                val subtitle = if (uiState.hasCategoryAccess) {
+                    "Осталось: ${uiState.cards.size} • ${uiState.sortOrder.label}"
+                } else {
+                    "Требуется разрешение • ${uiState.selectedCategory.label}"
+                }
                 Text(
-                    text = "Осталось: ${uiState.cards.size} • ${uiState.sortOrder.label}",
+                    text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -88,10 +104,13 @@ fun DeckScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator()
-                } else {
-                    SwipeDeck(
+                when {
+                    !uiState.hasCategoryAccess -> CategoryPermissionGate(
+                        category = uiState.selectedCategory,
+                        onRequestPermission = { requestPermission(uiState.selectedCategory) },
+                    )
+                    uiState.isLoading -> CircularProgressIndicator()
+                    else -> SwipeDeck(
                         items = uiState.cards,
                         topCardState = topCardState,
                         onSwipedLeft = viewModel::onSwipedLeft,
@@ -127,6 +146,14 @@ fun DeckScreen(
         ItemDetailsSheet(
             item = item,
             onDismiss = viewModel::closeDetails,
+        )
+    }
+
+    if (uiState.showPermissionsSheet) {
+        PermissionsOverviewSheet(
+            permissionStatus = uiState.permissionStatus,
+            onGrantCategory = requestPermission,
+            onDismiss = viewModel::closePermissionsSheet,
         )
     }
 }

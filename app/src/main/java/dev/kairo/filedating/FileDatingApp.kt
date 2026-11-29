@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.video.VideoFrameDecoder
+import dev.kairo.filedating.data.coil.AppIconFetcher
 import dev.kairo.filedating.di.AppContainer
 
 /**
@@ -24,6 +25,7 @@ class FileDatingApp : Application(), SingletonImageLoader.Factory {
         return ImageLoader.Builder(context)
             .components {
                 add(VideoFrameDecoder.Factory())
+                add(AppIconFetcher.Factory(this@FileDatingApp))
             }
             .build()
     }

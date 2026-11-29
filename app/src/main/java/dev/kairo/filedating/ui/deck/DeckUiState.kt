@@ -18,6 +18,5 @@ data class DeckUiState(
     val canUndo: Boolean = false,
     val queueCount: Int = 0,
     val queueTotalBytes: Long = 0L,
-    val inspectedItem: CleanableItem? = null,
     val statusMessage: String? = null,
 )

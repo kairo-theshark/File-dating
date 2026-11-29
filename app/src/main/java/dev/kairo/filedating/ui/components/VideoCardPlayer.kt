@@ -48,15 +48,15 @@ fun rememberDeckExoPlayer(): ExoPlayer {
 }
 
 /**
- * Binds the top video card URI to the shared ExoPlayer (muted loop) unless details sheet is open.
+ * Binds the top video card URI to the shared ExoPlayer (muted loop when collapsed).
  */
 @Composable
 fun SyncDeckVideoPlayback(
     player: ExoPlayer,
     activeVideoUri: Uri?,
-    isPausedBySheet: Boolean,
+    isExpanded: Boolean,
 ) {
-    LaunchedEffect(activeVideoUri, isPausedBySheet) {
+    LaunchedEffect(activeVideoUri) {
         if (activeVideoUri == null) {
             player.pause()
             player.clearMediaItems()
@@ -69,17 +69,25 @@ fun SyncDeckVideoPlayback(
             player.prepare()
         }
 
-        if (!isPausedBySheet) {
+        player.volume = 0f
+        player.repeatMode = Player.REPEAT_MODE_ONE
+        player.playWhenReady = true
+        player.play()
+    }
+
+    LaunchedEffect(activeVideoUri, isExpanded) {
+        if (activeVideoUri != null && !isExpanded) {
             player.volume = 0f
-            player.repeatMode = Player.REPEAT_MODE_ONE
             player.playWhenReady = true
-            player.play()
+            if (!player.isPlaying) {
+                player.play()
+            }
         }
     }
 }
 
 /**
- * Lightweight PlayerView surface used on the active top video card or in the details sheet.
+ * Lightweight PlayerView surface used on the active top video card.
  */
 @OptIn(UnstableApi::class)
 @Composable

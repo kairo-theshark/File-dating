@@ -21,38 +21,39 @@ enum class GestureAxis {
 }
 
 /**
- * Holds drag physics and strict axis-locking state for the top swipe card.
- * Locking the gesture axis prevents diagonal horizontal swipes from triggering details.
+ * Holds drag physics, strict axis locking, and unified pull-up expansion progress (0f..1f).
  */
 @Stable
 class SwipeCardState(
     private val scope: CoroutineScope,
     private val axisLockThresholdPx: Float,
     private val horizontalSwipeThresholdPx: Float,
-    private val verticalSwipeThresholdPx: Float,
+    private val verticalExpandDistancePx: Float,
     private val dismissTargetOffsetPx: Float,
 ) {
     val offsetX = Animatable(0f)
-    val offsetY = Animatable(0f)
+    val expandProgress = Animatable(0f)
 
     var lockedAxis: GestureAxis = GestureAxis.UNDECIDED
         private set
 
     private var cumulativeDx = 0f
     private var cumulativeDy = 0f
+    private var wasExpandedOnStart = false
     private var isAnimatingDismiss = false
+
+    val isExpanded: Boolean
+        get() = expandProgress.value > 0.5f
 
     val horizontalProgress: Float
         get() = (offsetX.value / horizontalSwipeThresholdPx).coerceIn(-1f, 1f)
-
-    val verticalProgress: Float
-        get() = ((-offsetY.value) / verticalSwipeThresholdPx).coerceIn(0f, 1f)
 
     fun onDragStart() {
         if (isAnimatingDismiss) return
         lockedAxis = GestureAxis.UNDECIDED
         cumulativeDx = 0f
         cumulativeDy = 0f
+        wasExpandedOnStart = isExpanded
     }
 
     fun onDrag(dx: Float, dy: Float) {
@@ -64,8 +65,10 @@ class SwipeCardState(
         if (lockedAxis == GestureAxis.UNDECIDED) {
             val absDx = abs(cumulativeDx)
             val absDy = abs(cumulativeDy)
-            if (absDx > axisLockThresholdPx || absDy > axisLockThresholdPx) {
-                lockedAxis = if (absDx >= absDy) {
+            if ((absDx > axisLockThresholdPx) || (absDy > axisLockThresholdPx)) {
+                lockedAxis = if (wasExpandedOnStart) {
+                    GestureAxis.VERTICAL
+                } else if (absDx >= absDy) {
                     GestureAxis.HORIZONTAL
                 } else {
                     GestureAxis.VERTICAL
@@ -76,12 +79,14 @@ class SwipeCardState(
         scope.launch {
             when (lockedAxis) {
                 GestureAxis.HORIZONTAL -> {
-                    offsetX.snapTo(offsetX.value + dx)
-                    if (offsetY.value != 0f) offsetY.snapTo(0f)
+                    if (!wasExpandedOnStart) {
+                        offsetX.snapTo(offsetX.value + dx)
+                    }
                 }
                 GestureAxis.VERTICAL -> {
-                    val nextY = (offsetY.value + dy).coerceAtMost(0f)
-                    offsetY.snapTo(nextY)
+                    val deltaProgress = -dy / verticalExpandDistancePx
+                    val next = (expandProgress.value + deltaProgress).coerceIn(0f, 1f)
+                    expandProgress.snapTo(next)
                     if (offsetX.value != 0f) offsetX.snapTo(0f)
                 }
                 GestureAxis.UNDECIDED -> Unit
@@ -92,26 +97,49 @@ class SwipeCardState(
     fun onDragEnd(
         onSwipedLeft: () -> Unit,
         onSwipedRight: () -> Unit,
-        onSwipedUp: () -> Unit,
     ) {
         if (isAnimatingDismiss) return
 
         when (lockedAxis) {
             GestureAxis.HORIZONTAL -> {
-                when {
-                    offsetX.value <= -horizontalSwipeThresholdPx -> dismissLeft(onSwipedLeft)
-                    offsetX.value >= horizontalSwipeThresholdPx -> dismissRight(onSwipedRight)
-                    else -> resetPosition()
+                if (!wasExpandedOnStart) {
+                    when {
+                        offsetX.value <= -horizontalSwipeThresholdPx -> dismissLeft(onSwipedLeft)
+                        offsetX.value >= horizontalSwipeThresholdPx -> dismissRight(onSwipedRight)
+                        else -> resetHorizontal()
+                    }
                 }
             }
             GestureAxis.VERTICAL -> {
-                val triggered = offsetY.value <= -verticalSwipeThresholdPx
-                resetPosition()
-                if (triggered) {
-                    onSwipedUp()
+                val shouldExpand = if (wasExpandedOnStart) {
+                    expandProgress.value > 0.72f
+                } else {
+                    expandProgress.value >= 0.25f
                 }
+                if (shouldExpand) expand() else collapse()
             }
-            GestureAxis.UNDECIDED -> resetPosition()
+            GestureAxis.UNDECIDED -> resetHorizontal()
+        }
+        lockedAxis = GestureAxis.UNDECIDED
+    }
+
+    fun toggleExpanded() {
+        if (isAnimatingDismiss) return
+        if (isExpanded) collapse() else expand()
+    }
+
+    fun expand() {
+        if (isAnimatingDismiss) return
+        scope.launch {
+            if (offsetX.value != 0f) offsetX.animateTo(0f, tween(150))
+            expandProgress.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow))
+        }
+    }
+
+    fun collapse() {
+        if (isAnimatingDismiss) return
+        scope.launch {
+            expandProgress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
         }
     }
 
@@ -119,6 +147,9 @@ class SwipeCardState(
         if (isAnimatingDismiss) return
         isAnimatingDismiss = true
         scope.launch {
+            if (expandProgress.value > 0f) {
+                expandProgress.animateTo(0f, tween(durationMillis = 120))
+            }
             offsetX.animateTo(-dismissTargetOffsetPx, tween(durationMillis = 220))
             onSwipedLeft()
         }
@@ -128,16 +159,17 @@ class SwipeCardState(
         if (isAnimatingDismiss) return
         isAnimatingDismiss = true
         scope.launch {
+            if (expandProgress.value > 0f) {
+                expandProgress.animateTo(0f, tween(durationMillis = 120))
+            }
             offsetX.animateTo(dismissTargetOffsetPx, tween(durationMillis = 220))
             onSwipedRight()
         }
     }
 
-    private fun resetPosition() {
-        lockedAxis = GestureAxis.UNDECIDED
+    private fun resetHorizontal() {
         scope.launch {
-            launch { offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
-            launch { offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
+            offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
         }
     }
 }
@@ -150,15 +182,15 @@ fun rememberSwipeCardState(
     val density = LocalDensity.current
     val axisLockPx = with(density) { 10.dp.toPx() }
     val horizontalThresholdPx = with(density) { 112.dp.toPx() }
-    val verticalThresholdPx = with(density) { 78.dp.toPx() }
+    val verticalExpandDistancePx = with(density) { 240.dp.toPx() }
     val dismissTargetPx = with(density) { 520.dp.toPx() }
 
-    return remember(cardKey, axisLockPx, horizontalThresholdPx, verticalThresholdPx) {
+    return remember(cardKey, axisLockPx, horizontalThresholdPx, verticalExpandDistancePx) {
         SwipeCardState(
             scope = scope,
             axisLockThresholdPx = axisLockPx,
             horizontalSwipeThresholdPx = horizontalThresholdPx,
-            verticalSwipeThresholdPx = verticalThresholdPx,
+            verticalExpandDistancePx = verticalExpandDistancePx,
             dismissTargetOffsetPx = dismissTargetPx,
         )
     }

@@ -20,24 +20,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.util.ByteSizeFormatter
 import dev.kairo.filedating.domain.util.DateFormatter
-import dev.kairo.filedating.ui.theme.SwipeInfoColor
 import dev.kairo.filedating.ui.theme.SwipeKeepColor
 import dev.kairo.filedating.ui.theme.SwipeTrashColor
 import kotlin.math.abs
 
 /**
- * Swipe direction stamps ("ОСТАВИТЬ", "В ОЧЕРЕДЬ", "ДЕТАЛИ") drawn above the card preview.
+ * Swipe direction stamps ("ОСТАВИТЬ", "В ОЧЕРЕДЬ") drawn above the card preview.
  */
 @Composable
 fun SwipeDirectionStamps(
     horizontalProgress: Float,
-    verticalProgress: Float,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
@@ -55,14 +54,6 @@ fun SwipeDirectionStamps(
                 color = SwipeTrashColor,
                 alpha = abs(horizontalProgress).coerceIn(0f, 1f),
                 modifier = Modifier.align(Alignment.TopEnd),
-            )
-        }
-        if (verticalProgress > 0.12f) {
-            SwipeStamp(
-                text = "ДЕТАЛИ",
-                color = SwipeInfoColor,
-                alpha = verticalProgress.coerceIn(0f, 1f),
-                modifier = Modifier.align(Alignment.TopCenter),
             )
         }
     }
@@ -92,13 +83,16 @@ private fun SwipeStamp(
 }
 
 /**
- * Bottom metadata overlay on a swipe card displaying weight, title, and relevant date.
+ * Integrated bottom metadata header that pulls the file preview up when dragged or tapped.
  */
 @Composable
 fun CardMetadataFooter(
     item: CleanableItem,
+    expandProgress: Float,
     modifier: Modifier = Modifier,
 ) {
+    val isExpanded = expandProgress > 0.5f
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -109,26 +103,26 @@ fun CardMetadataFooter(
         ) {
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Text(
                     text = ByteSizeFormatter.format(item.sizeBytes),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
             if (item is CleanableItem.VideoItem) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = Color.Black.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
                         text = DateFormatter.formatDuration(item.durationMs),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -137,8 +131,8 @@ fun CardMetadataFooter(
         Text(
             text = item.displayName,
             style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            maxLines = 2,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = if (isExpanded) 3 else 2,
             overflow = TextOverflow.Ellipsis,
         )
 
@@ -154,19 +148,21 @@ fun CardMetadataFooter(
             Text(
                 text = dateLabel,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = 180f * expandProgress },
                 )
                 Text(
-                    text = "Детали",
+                    text = if (isExpanded) "Скрыть" else "Детали",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

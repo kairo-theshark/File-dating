@@ -49,7 +49,7 @@ class DeckViewModel(
 
     fun selectCategory(category: CategoryType) {
         if (_uiState.value.selectedCategory == category) return
-        _uiState.update { it.copy(selectedCategory = category, inspectedItem = null) }
+        _uiState.update { it.copy(selectedCategory = category) }
         refreshPermissionsAndReload()
     }
 
@@ -158,14 +158,6 @@ class DeckViewModel(
                 )
             }
         }
-    }
-
-    fun openDetails(item: CleanableItem) {
-        _uiState.update { it.copy(inspectedItem = item) }
-    }
-
-    fun closeDetails() {
-        _uiState.update { it.copy(inspectedItem = null) }
     }
 
     fun resetKeepHistory() {

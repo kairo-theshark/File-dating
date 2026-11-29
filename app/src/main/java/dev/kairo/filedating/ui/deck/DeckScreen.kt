@@ -1,5 +1,6 @@
 package dev.kairo.filedating.ui.deck
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kairo.filedating.data.metadata.ExifMetadataReader
 import dev.kairo.filedating.data.permissions.PermissionChecker
+import dev.kairo.filedating.domain.model.CategoryType
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.ui.components.CategorySelectorBar
 import dev.kairo.filedating.ui.components.DeckBottomActions
@@ -31,15 +33,13 @@ import dev.kairo.filedating.ui.components.SwipeDeck
 import dev.kairo.filedating.ui.components.SyncDeckVideoPlayback
 import dev.kairo.filedating.ui.components.rememberDeckExoPlayer
 import dev.kairo.filedating.ui.components.rememberSwipeCardState
-import dev.kairo.filedating.ui.details.ItemDetailsSheet
-import dev.kairo.filedating.ui.details.VideoDetailsPlayerSheet
 import dev.kairo.filedating.ui.permissions.CategoryPermissionGate
 import dev.kairo.filedating.ui.permissions.PermissionsOverviewSheet
 import dev.kairo.filedating.ui.permissions.rememberCategoryPermissionRequester
 import kotlinx.coroutines.launch
 
 /**
- * Main screen containing category selector, permission gate, swipe deck with video playback, and details sheets.
+ * Main screen containing category selector, permission gate, and unified pull-up swipe deck.
  */
 @Composable
 fun DeckScreen(
@@ -68,13 +68,16 @@ fun DeckScreen(
     val topCardState = topItem?.let { rememberSwipeCardState(cardKey = it.id) }
     val exoPlayer = rememberDeckExoPlayer()
 
+    BackHandler(enabled = topCardState?.isExpanded == true) {
+        topCardState?.collapse()
+    }
+
     val activeVideoUri = (topItem as? CleanableItem.VideoItem)?.contentUri
-    val inspectedVideo = uiState.inspectedItem as? CleanableItem.VideoItem
 
     SyncDeckVideoPlayback(
         player = exoPlayer,
         activeVideoUri = activeVideoUri,
-        isPausedBySheet = inspectedVideo != null,
+        isExpanded = topCardState?.isExpanded == true,
     )
 
     Scaffold(
@@ -140,11 +143,16 @@ fun DeckScreen(
                     else -> SwipeDeck(
                         items = uiState.cards,
                         topCardState = topCardState,
-                        activeVideoPlayer = if (inspectedVideo == null) exoPlayer else null,
-                        isFavoritesCategory = uiState.selectedCategory == dev.kairo.filedating.domain.model.CategoryType.FAVORITES,
+                        activeVideoPlayer = exoPlayer,
+                        exifMetadataReader = exifMetadataReader,
+                        isFavoritesCategory = uiState.selectedCategory == CategoryType.FAVORITES,
                         onSwipedLeft = viewModel::onSwipedLeft,
                         onSwipedRight = viewModel::onSwipedRight,
-                        onSwipedUp = viewModel::openDetails,
+                        onExternalViewerMissing = {
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Не найден внешний видеоплеер")
+                            }
+                        },
                         onResetKeptHistory = viewModel::resetKeepHistory,
                     )
                 }
@@ -153,7 +161,7 @@ fun DeckScreen(
             DeckBottomActions(
                 hasTopCard = topItem != null,
                 canUndo = uiState.canUndo,
-                isFavoritesCategory = uiState.selectedCategory == dev.kairo.filedating.domain.model.CategoryType.FAVORITES,
+                isFavoritesCategory = uiState.selectedCategory == CategoryType.FAVORITES,
                 onTrashClick = {
                     if (topItem != null && topCardState != null) {
                         topCardState.dismissLeft { viewModel.onSwipedLeft(topItem) }
@@ -165,9 +173,7 @@ fun DeckScreen(
                         topCardState.dismissRight { viewModel.onToggleFavorite(topItem) }
                     }
                 },
-                onDetailsClick = {
-                    if (topItem != null) viewModel.openDetails(topItem)
-                },
+                onDetailsClick = { topCardState?.toggleExpanded() },
                 onKeepClick = {
                     if (topItem != null && topCardState != null) {
                         topCardState.dismissRight { viewModel.onSwipedRight(topItem) }
@@ -175,25 +181,6 @@ fun DeckScreen(
                 },
             )
         }
-    }
-
-    when (val item = uiState.inspectedItem) {
-        is CleanableItem.VideoItem -> VideoDetailsPlayerSheet(
-            video = item,
-            player = exoPlayer,
-            onDismiss = viewModel::closeDetails,
-            onExternalViewerMissing = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Не найден внешний видеоплеер")
-                }
-            },
-        )
-        null -> Unit
-        else -> ItemDetailsSheet(
-            item = item,
-            exifMetadataReader = exifMetadataReader,
-            onDismiss = viewModel::closeDetails,
-        )
     }
 
     if (uiState.showPermissionsSheet) {

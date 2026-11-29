@@ -52,6 +52,7 @@ fun rememberCategoryPermissionRequester(
                 CategoryType.APPS -> {
                     settingsLauncher.launch(PermissionIntents.createUsageAccessIntent(context))
                 }
+                CategoryType.FAVORITES -> Unit
             }
         }
     }

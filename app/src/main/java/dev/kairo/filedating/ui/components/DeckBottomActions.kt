@@ -11,6 +11,8 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -21,17 +23,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.kairo.filedating.ui.theme.SwipeInfoColor
 import dev.kairo.filedating.ui.theme.SwipeKeepColor
+import dev.kairo.filedating.ui.theme.SwipeStarColor
 import dev.kairo.filedating.ui.theme.SwipeTrashColor
 
 /**
- * Action bar beneath the deck for Trash (left), Undo, Details (up), and Keep (right).
+ * Action bar beneath the deck for Trash (left), Undo, Star (Favorites), Details (up), and Keep (right).
  */
 @Composable
 fun DeckBottomActions(
     hasTopCard: Boolean,
     canUndo: Boolean,
+    isFavoritesCategory: Boolean,
     onTrashClick: () -> Unit,
     onUndoClick: () -> Unit,
+    onStarClick: () -> Unit,
     onDetailsClick: () -> Unit,
     onKeepClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -39,7 +44,7 @@ fun DeckBottomActions(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -51,12 +56,12 @@ fun DeckBottomActions(
                 containerColor = SwipeTrashColor.copy(alpha = 0.18f),
                 contentColor = SwipeTrashColor,
             ),
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier.size(56.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = "В очередь на удаление",
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
 
@@ -64,11 +69,27 @@ fun DeckBottomActions(
             onClick = onUndoClick,
             enabled = canUndo,
             shape = CircleShape,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(46.dp),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.Undo,
                 contentDescription = "Отменить последний свайп",
+            )
+        }
+
+        FilledTonalIconButton(
+            onClick = onStarClick,
+            enabled = hasTopCard,
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = SwipeStarColor.copy(alpha = 0.2f),
+                contentColor = SwipeStarColor,
+            ),
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (isFavoritesCategory) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                contentDescription = if (isFavoritesCategory) "Убрать из Любимого" else "В Любимое",
             )
         }
 
@@ -80,7 +101,7 @@ fun DeckBottomActions(
                 containerColor = SwipeInfoColor.copy(alpha = 0.18f),
                 contentColor = SwipeInfoColor,
             ),
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(46.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Info,
@@ -96,12 +117,12 @@ fun DeckBottomActions(
                 containerColor = SwipeKeepColor.copy(alpha = 0.18f),
                 contentColor = SwipeKeepColor,
             ),
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier.size(56.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = "Оставить",
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }

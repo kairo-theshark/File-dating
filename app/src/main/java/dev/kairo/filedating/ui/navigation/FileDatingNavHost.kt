@@ -26,6 +26,7 @@ fun FileDatingNavHost(appContainer: AppContainer) {
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModel.Factory(
             keepHistoryRepository = appContainer.keepHistoryRepository,
+            favoritesRepository = appContainer.favoritesRepository,
             deletionQueueRepository = appContainer.deletionQueueRepository,
             permissionChecker = appContainer.permissionChecker,
         ),
@@ -36,6 +37,7 @@ fun FileDatingNavHost(appContainer: AppContainer) {
             categoryScanner = appContainer.categoryScanner,
             deletionQueueRepository = appContainer.deletionQueueRepository,
             keepHistoryRepository = appContainer.keepHistoryRepository,
+            favoritesRepository = appContainer.favoritesRepository,
             permissionChecker = appContainer.permissionChecker,
         ),
     )

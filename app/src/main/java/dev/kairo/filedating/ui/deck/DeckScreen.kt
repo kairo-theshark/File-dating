@@ -141,6 +141,7 @@ fun DeckScreen(
                         items = uiState.cards,
                         topCardState = topCardState,
                         activeVideoPlayer = if (inspectedVideo == null) exoPlayer else null,
+                        isFavoritesCategory = uiState.selectedCategory == dev.kairo.filedating.domain.model.CategoryType.FAVORITES,
                         onSwipedLeft = viewModel::onSwipedLeft,
                         onSwipedRight = viewModel::onSwipedRight,
                         onSwipedUp = viewModel::openDetails,
@@ -152,12 +153,18 @@ fun DeckScreen(
             DeckBottomActions(
                 hasTopCard = topItem != null,
                 canUndo = uiState.canUndo,
+                isFavoritesCategory = uiState.selectedCategory == dev.kairo.filedating.domain.model.CategoryType.FAVORITES,
                 onTrashClick = {
                     if (topItem != null && topCardState != null) {
                         topCardState.dismissLeft { viewModel.onSwipedLeft(topItem) }
                     }
                 },
                 onUndoClick = viewModel::undoLastSwipe,
+                onStarClick = {
+                    if (topItem != null && topCardState != null) {
+                        topCardState.dismissRight { viewModel.onToggleFavorite(topItem) }
+                    }
+                },
                 onDetailsClick = {
                     if (topItem != null) viewModel.openDetails(topItem)
                 },

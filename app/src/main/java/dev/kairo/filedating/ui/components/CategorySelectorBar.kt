@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Photo
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import dev.kairo.filedating.domain.model.CategoryType
 
 /**
- * Horizontal chip bar for switching between the four cleanup categories.
+ * Horizontal chip bar for switching between cleanup categories and Favorites.
  */
 @Composable
 fun CategorySelectorBar(
@@ -60,4 +61,5 @@ fun CategoryType.icon(): ImageVector = when (this) {
     CategoryType.VIDEOS -> Icons.Rounded.Videocam
     CategoryType.FILES -> Icons.Rounded.Description
     CategoryType.APPS -> Icons.Rounded.Apps
+    CategoryType.FAVORITES -> Icons.Rounded.Star
 }

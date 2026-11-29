@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dev.kairo.filedating.data.permissions.PermissionChecker
 import dev.kairo.filedating.domain.model.CategoryType
 import dev.kairo.filedating.domain.repository.DeletionQueueRepository
+import dev.kairo.filedating.domain.repository.FavoritesRepository
 import dev.kairo.filedating.domain.repository.KeepHistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,10 +15,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Manages home screen state: category access status, keep-history expiration info, and reset action.
+ * Manages home screen state: category access, permanent favorites count, keep-history expiry, and reset.
  */
 class HomeViewModel(
     private val keepHistoryRepository: KeepHistoryRepository,
+    private val favoritesRepository: FavoritesRepository,
     private val deletionQueueRepository: DeletionQueueRepository,
     private val permissionChecker: PermissionChecker,
 ) : ViewModel() {
@@ -36,7 +38,13 @@ class HomeViewModel(
 
         viewModelScope.launch {
             val summary = keepHistoryRepository.getHistorySummary()
-            _uiState.update { it.copy(historySummary = summary) }
+            val favCount = favoritesRepository.getFavoriteCount()
+            _uiState.update {
+                it.copy(
+                    historySummary = summary,
+                    favoritesCount = favCount,
+                )
+            }
         }
     }
 
@@ -47,7 +55,7 @@ class HomeViewModel(
             _uiState.update {
                 it.copy(
                     historySummary = summary,
-                    statusMessage = "История оставленных файлов сброшена",
+                    statusMessage = "Временная история сброшена (Любимое сохранено)",
                 )
             }
         }
@@ -87,6 +95,7 @@ class HomeViewModel(
 
     class Factory(
         private val keepHistoryRepository: KeepHistoryRepository,
+        private val favoritesRepository: FavoritesRepository,
         private val deletionQueueRepository: DeletionQueueRepository,
         private val permissionChecker: PermissionChecker,
     ) : ViewModelProvider.Factory {
@@ -94,6 +103,7 @@ class HomeViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return HomeViewModel(
                 keepHistoryRepository = keepHistoryRepository,
+                favoritesRepository = favoritesRepository,
                 deletionQueueRepository = deletionQueueRepository,
                 permissionChecker = permissionChecker,
             ) as T

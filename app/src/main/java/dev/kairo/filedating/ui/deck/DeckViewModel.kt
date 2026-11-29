@@ -11,6 +11,7 @@ import dev.kairo.filedating.domain.model.SwipeActionRecord
 import dev.kairo.filedating.domain.model.SwipeDirection
 import dev.kairo.filedating.domain.repository.CategoryScanner
 import dev.kairo.filedating.domain.repository.DeletionQueueRepository
+import dev.kairo.filedating.domain.repository.FavoritesRepository
 import dev.kairo.filedating.domain.repository.KeepHistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,12 +20,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Coordinates permission checks, category scanning, swipe decisions, undo stack, and details sheet.
+ * Coordinates permissions, scanning, swipe/star decisions, undo stack, and details inspection.
  */
 class DeckViewModel(
     private val categoryScanner: CategoryScanner,
     private val deletionQueueRepository: DeletionQueueRepository,
     private val keepHistoryRepository: KeepHistoryRepository,
+    private val favoritesRepository: FavoritesRepository,
     private val permissionChecker: PermissionChecker,
 ) : ViewModel() {
 
@@ -36,12 +38,10 @@ class DeckViewModel(
     init {
         observeQueue()
         val initialStatus = computePermissionStatus()
-        val anyGranted = initialStatus.values.any { it }
         _uiState.update {
             it.copy(
                 permissionStatus = initialStatus,
                 hasCategoryAccess = initialStatus[it.selectedCategory] == true,
-                showPermissionsSheet = !anyGranted,
             )
         }
         loadCurrentCategory()
@@ -49,7 +49,7 @@ class DeckViewModel(
 
     fun selectCategory(category: CategoryType) {
         if (_uiState.value.selectedCategory == category) return
-        _uiState.update { it.copy(selectedCategory = category) }
+        _uiState.update { it.copy(selectedCategory = category, inspectedItem = null) }
         refreshPermissionsAndReload()
     }
 
@@ -80,12 +80,29 @@ class DeckViewModel(
     }
 
     fun onSwipedLeft(item: CleanableItem) {
-        deletionQueueRepository.enqueue(item)
-        undoStack.addLast(SwipeActionRecord(item = item, direction = SwipeDirection.LEFT_QUEUE))
-        removeTopCardAndUpdateUndo(item.id)
+        viewModelScope.launch {
+            val fromFavorites = _uiState.value.selectedCategory == CategoryType.FAVORITES
+            if (fromFavorites) {
+                favoritesRepository.removeFavorite(item.id)
+            }
+            deletionQueueRepository.enqueue(item)
+            undoStack.addLast(
+                SwipeActionRecord(
+                    item = item,
+                    direction = SwipeDirection.LEFT_QUEUE,
+                    fromFavorites = fromFavorites,
+                ),
+            )
+            removeTopCardAndUpdateUndo(item.id)
+        }
     }
 
     fun onSwipedRight(item: CleanableItem) {
+        if (_uiState.value.selectedCategory == CategoryType.FAVORITES) {
+            // Starred favorites are kept permanently; skipping moves to the next card without expiring.
+            removeTopCardAndUpdateUndo(item.id)
+            return
+        }
         viewModelScope.launch {
             keepHistoryRepository.markKept(item.id)
             undoStack.addLast(SwipeActionRecord(item = item, direction = SwipeDirection.RIGHT_KEEP))
@@ -93,16 +110,44 @@ class DeckViewModel(
         }
     }
 
+    fun onToggleFavorite(item: CleanableItem) {
+        viewModelScope.launch {
+            if (_uiState.value.selectedCategory == CategoryType.FAVORITES) {
+                favoritesRepository.removeFavorite(item.id)
+                undoStack.addLast(SwipeActionRecord(item = item, direction = SwipeDirection.UNSTAR_FAVORITE))
+                removeTopCardAndUpdateUndo(item.id)
+                _uiState.update { it.copy(statusMessage = "Убрано из Любимого") }
+            } else {
+                favoritesRepository.addFavorite(item)
+                undoStack.addLast(SwipeActionRecord(item = item, direction = SwipeDirection.STAR_FAVORITE))
+                removeTopCardAndUpdateUndo(item.id)
+                _uiState.update { it.copy(statusMessage = "Добавлено в Любимое навсегда") }
+            }
+        }
+    }
+
     fun undoLastSwipe() {
         val lastAction = undoStack.removeLastOrNull() ?: return
         viewModelScope.launch {
             when (lastAction.direction) {
-                SwipeDirection.LEFT_QUEUE -> deletionQueueRepository.remove(lastAction.item.id)
+                SwipeDirection.LEFT_QUEUE -> {
+                    deletionQueueRepository.remove(lastAction.item.id)
+                    if (lastAction.fromFavorites) {
+                        favoritesRepository.addFavorite(lastAction.item)
+                    }
+                }
                 SwipeDirection.RIGHT_KEEP -> keepHistoryRepository.unmarkKept(lastAction.item.id)
+                SwipeDirection.STAR_FAVORITE -> favoritesRepository.removeFavorite(lastAction.item.id)
+                SwipeDirection.UNSTAR_FAVORITE -> favoritesRepository.addFavorite(lastAction.item)
             }
 
             _uiState.update { state ->
-                val updatedCards = if (state.selectedCategory == lastAction.item.category) {
+                val belongsInActiveDeck = if (lastAction.fromFavorites || lastAction.direction == SwipeDirection.UNSTAR_FAVORITE) {
+                    state.selectedCategory == CategoryType.FAVORITES
+                } else {
+                    state.selectedCategory == lastAction.item.category
+                }
+                val updatedCards = if (belongsInActiveDeck) {
                     listOf(lastAction.item) + state.cards.filterNot { it.id == lastAction.item.id }
                 } else {
                     state.cards
@@ -130,7 +175,7 @@ class DeckViewModel(
             _uiState.update {
                 it.copy(
                     canUndo = undoStack.isNotEmpty(),
-                    statusMessage = "История оставленных карточек сброшена",
+                    statusMessage = "Временная история сброшена (Любимое сохранено)",
                 )
             }
             loadCurrentCategory()
@@ -193,6 +238,7 @@ class DeckViewModel(
         private val categoryScanner: CategoryScanner,
         private val deletionQueueRepository: DeletionQueueRepository,
         private val keepHistoryRepository: KeepHistoryRepository,
+        private val favoritesRepository: FavoritesRepository,
         private val permissionChecker: PermissionChecker,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -201,6 +247,7 @@ class DeckViewModel(
                 categoryScanner = categoryScanner,
                 deletionQueueRepository = deletionQueueRepository,
                 keepHistoryRepository = keepHistoryRepository,
+                favoritesRepository = favoritesRepository,
                 permissionChecker = permissionChecker,
             ) as T
         }

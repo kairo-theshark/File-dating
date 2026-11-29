@@ -113,6 +113,7 @@ fun HomeScreen(
                 CategoryMenuItem(
                     category = category,
                     hasAccess = uiState.permissionStatus[category] == true,
+                    favoritesCount = uiState.favoritesCount,
                     onClick = { onSelectCategory(category) },
                 )
             }
@@ -140,6 +141,7 @@ fun HomeScreen(
 private fun CategoryMenuItem(
     category: CategoryType,
     hasAccess: Boolean,
+    favoritesCount: Int,
     onClick: () -> Unit,
 ) {
     val subtitle = when (category) {
@@ -147,6 +149,7 @@ private fun CategoryMenuItem(
         CategoryType.VIDEOS -> "Видеоролики с автопредпросмотром"
         CategoryType.FILES -> "Загрузки, Документы и файлы > 5 МБ"
         CategoryType.APPS -> "Установленные приложения и их кэш"
+        CategoryType.FAVORITES -> "Отмечено: $favoritesCount • история не удаляется никогда"
     }
 
     Surface(

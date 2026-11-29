@@ -58,14 +58,16 @@ fun PermissionsOverviewSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            CategoryType.entries.forEach { category ->
-                val granted = permissionStatus[category] == true
-                PermissionStatusRow(
-                    category = category,
-                    granted = granted,
-                    onGrant = { onGrantCategory(category) },
-                )
-            }
+            CategoryType.entries
+                .filter { it != CategoryType.FAVORITES }
+                .forEach { category ->
+                    val granted = permissionStatus[category] == true
+                    PermissionStatusRow(
+                        category = category,
+                        granted = granted,
+                        onGrant = { onGrantCategory(category) },
+                    )
+                }
         }
     }
 }
@@ -81,6 +83,7 @@ private fun PermissionStatusRow(
         CategoryType.VIDEOS -> "READ_MEDIA_VIDEO"
         CategoryType.FILES -> "MANAGE_EXTERNAL_STORAGE"
         CategoryType.APPS -> "PACKAGE_USAGE_STATS"
+        CategoryType.FAVORITES -> ""
     }
 
     Surface(

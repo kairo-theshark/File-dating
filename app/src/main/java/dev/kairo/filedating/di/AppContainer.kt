@@ -13,9 +13,11 @@ import dev.kairo.filedating.data.scanner.FileScanner
 import dev.kairo.filedating.data.scanner.PhotoScanner
 import dev.kairo.filedating.data.scanner.VideoScanner
 import dev.kairo.filedating.data.storage.KeepDatabaseHelper
+import dev.kairo.filedating.data.storage.SqliteFavoritesRepository
 import dev.kairo.filedating.data.storage.SqliteKeepHistoryRepository
 import dev.kairo.filedating.domain.repository.CategoryScanner
 import dev.kairo.filedating.domain.repository.DeletionQueueRepository
+import dev.kairo.filedating.domain.repository.FavoritesRepository
 import dev.kairo.filedating.domain.repository.KeepHistoryRepository
 
 /**
@@ -29,6 +31,7 @@ class AppContainer(context: Context) {
 
     private val keepDbHelper = KeepDatabaseHelper(applicationContext)
     val keepHistoryRepository: KeepHistoryRepository = SqliteKeepHistoryRepository(keepDbHelper)
+    val favoritesRepository: FavoritesRepository = SqliteFavoritesRepository(keepDbHelper)
 
     private val photoScanner = PhotoScanner(applicationContext)
     private val videoScanner = VideoScanner(applicationContext)
@@ -41,7 +44,9 @@ class AppContainer(context: Context) {
         fileScanner = fileScanner,
         appScanner = appScanner,
         keepHistoryRepository = keepHistoryRepository,
+        favoritesRepository = favoritesRepository,
         deletionQueueRepository = deletionQueueRepository,
+        permissionChecker = permissionChecker,
     )
 
     val exifMetadataReader: ExifMetadataReader = ExifMetadataReader(applicationContext)

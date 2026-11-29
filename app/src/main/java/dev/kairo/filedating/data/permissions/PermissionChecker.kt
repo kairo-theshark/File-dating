@@ -21,6 +21,7 @@ class PermissionChecker(private val context: Context) {
             CategoryType.VIDEOS -> hasVideoAccess()
             CategoryType.FILES -> hasAllFilesAccess()
             CategoryType.APPS -> hasUsageStatsAccess()
+            CategoryType.FAVORITES -> true
         }
     }
 
@@ -44,6 +45,7 @@ class PermissionChecker(private val context: Context) {
         return Environment.isExternalStorageManager()
     }
 
+    @Suppress("DEPRECATION")
     fun hasUsageStatsAccess(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = appOps.unsafeCheckOpNoThrow(
@@ -66,7 +68,7 @@ class PermissionChecker(private val context: Context) {
             } else {
                 arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
             }
-            CategoryType.FILES, CategoryType.APPS -> emptyArray()
+            CategoryType.FILES, CategoryType.APPS, CategoryType.FAVORITES -> emptyArray()
         }
     }
 

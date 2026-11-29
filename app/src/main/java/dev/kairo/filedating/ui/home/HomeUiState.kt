@@ -9,6 +9,7 @@ import dev.kairo.filedating.domain.model.KeepHistorySummary
 data class HomeUiState(
     val permissionStatus: Map<CategoryType, Boolean> = emptyMap(),
     val historySummary: KeepHistorySummary = KeepHistorySummary(),
+    val favoritesCount: Int = 0,
     val queueCount: Int = 0,
     val queueTotalBytes: Long = 0L,
     val showPermissionsSheet: Boolean = false,

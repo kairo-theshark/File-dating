@@ -34,6 +34,7 @@ fun SwipeDeck(
     items: List<CleanableItem>,
     topCardState: SwipeCardState?,
     activeVideoPlayer: ExoPlayer?,
+    isFavoritesCategory: Boolean,
     onSwipedLeft: (CleanableItem) -> Unit,
     onSwipedRight: (CleanableItem) -> Unit,
     onSwipedUp: (CleanableItem) -> Unit,
@@ -42,6 +43,7 @@ fun SwipeDeck(
 ) {
     if (items.isEmpty() || topCardState == null) {
         EmptyDeckPlaceholder(
+            isFavoritesCategory = isFavoritesCategory,
             onResetKeptHistory = onResetKeptHistory,
             modifier = modifier.fillMaxSize(),
         )
@@ -126,6 +128,7 @@ fun SwipeDeck(
 
 @Composable
 private fun EmptyDeckPlaceholder(
+    isFavoritesCategory: Boolean,
     onResetKeptHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -142,20 +145,30 @@ private fun EmptyDeckPlaceholder(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Все карточки в этой категории просмотрены",
+            text = if (isFavoritesCategory) {
+                "В «Любимом» пока пусто"
+            } else {
+                "Все карточки в этой категории просмотрены"
+            },
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Оставленные элементы скрыты на 14 дней. Вы можете сбросить историю, чтобы пересмотреть их заново.",
+            text = if (isFavoritesCategory) {
+                "Нажмите звёздочку на любой карточке, чтобы сохранить её здесь навсегда. Она не сбросится вместе с 14-дневной историей."
+            } else {
+                "Оставленные элементы скрыты на 14 дней. Вы можете сбросить историю, чтобы пересмотреть их заново."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        OutlinedButton(onClick = onResetKeptHistory) {
-            Text(text = "Сбросить запомненное")
+        if (!isFavoritesCategory) {
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedButton(onClick = onResetKeptHistory) {
+                Text(text = "Сбросить запомненное")
+            }
         }
     }
 }

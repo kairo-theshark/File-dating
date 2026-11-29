@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.repository.DeletionQueueRepository
-import dev.kairo.filedating.domain.util.ByteSizeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Manages selection checkboxes and deletion execution on the queue confirmation screen.
+ * Manages selection checkboxes and deletion state on the queue confirmation screen.
  */
 class QueueViewModel(
     private val deletionQueueRepository: DeletionQueueRepository,
@@ -40,30 +39,41 @@ class QueueViewModel(
     }
 
     fun toggleItem(itemId: String) {
+        if (_uiState.value.isDeleting) return
         deletionQueueRepository.toggleSelection(itemId)
     }
 
     fun toggleSelectAll() {
+        if (_uiState.value.isDeleting) return
         val targetState = !_uiState.value.allSelected
         deletionQueueRepository.setAllSelected(targetState)
     }
 
     fun removeFromQueue(itemId: String) {
+        if (_uiState.value.isDeleting) return
         deletionQueueRepository.remove(itemId)
     }
 
-    /**
-     * Phase 1 simulated confirmation; Phase 3 replaces this with real Trash/File/Uninstall flows.
-     */
-    fun confirmSelectedMockDeletion() {
-        val selected = _uiState.value.entries.filter { it.isSelected }
-        if (selected.isEmpty()) return
-        val freedBytes = selected.sumOf { it.item.sizeBytes }
-        val ids = selected.mapTo(mutableSetOf()) { it.item.id }
-        deletionQueueRepository.removeAll(ids)
+    fun showPermanentDeleteDialog() {
+        _uiState.update { it.copy(showPermanentDeleteDialog = true) }
+    }
+
+    fun dismissPermanentDeleteDialog() {
+        _uiState.update { it.copy(showPermanentDeleteDialog = false) }
+    }
+
+    fun setDeleting(deleting: Boolean) {
+        _uiState.update { it.copy(isDeleting = deleting, showPermanentDeleteDialog = false) }
+    }
+
+    fun onDeletionFinished(removedIds: Set<String>, message: String) {
+        if (removedIds.isNotEmpty()) {
+            deletionQueueRepository.removeAll(removedIds)
+        }
         _uiState.update {
             it.copy(
-                statusMessage = "Удалено (демо): ${selected.size} шт. (${ByteSizeFormatter.format(freedBytes)})",
+                isDeleting = false,
+                statusMessage = message,
             )
         }
     }

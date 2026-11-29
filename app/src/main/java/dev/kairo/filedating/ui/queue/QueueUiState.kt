@@ -11,5 +11,7 @@ data class QueueUiState(
     val selectedBytes: Long = 0L,
     val hasSelectedFilesWarning: Boolean = false,
     val allSelected: Boolean = false,
+    val isDeleting: Boolean = false,
+    val showPermanentDeleteDialog: Boolean = false,
     val statusMessage: String? = null,
 )

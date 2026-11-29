@@ -16,32 +16,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kairo.filedating.data.metadata.ExifMetadataReader
 import dev.kairo.filedating.data.permissions.PermissionChecker
+import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.ui.components.CategorySelectorBar
 import dev.kairo.filedating.ui.components.DeckBottomActions
 import dev.kairo.filedating.ui.components.DeckTopBar
 import dev.kairo.filedating.ui.components.SwipeDeck
+import dev.kairo.filedating.ui.components.SyncDeckVideoPlayback
+import dev.kairo.filedating.ui.components.rememberDeckExoPlayer
 import dev.kairo.filedating.ui.components.rememberSwipeCardState
 import dev.kairo.filedating.ui.details.ItemDetailsSheet
+import dev.kairo.filedating.ui.details.VideoDetailsPlayerSheet
 import dev.kairo.filedating.ui.permissions.CategoryPermissionGate
 import dev.kairo.filedating.ui.permissions.PermissionsOverviewSheet
 import dev.kairo.filedating.ui.permissions.rememberCategoryPermissionRequester
+import kotlinx.coroutines.launch
 
 /**
- * Main screen containing category selector, permission gate, swipe deck, and action bar.
+ * Main screen containing category selector, permission gate, swipe deck with video playback, and details sheets.
  */
 @Composable
 fun DeckScreen(
     viewModel: DeckViewModel,
     permissionChecker: PermissionChecker,
+    exifMetadataReader: ExifMetadataReader,
     onOpenQueue: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     val requestPermission = rememberCategoryPermissionRequester(
         permissionChecker = permissionChecker,
@@ -56,6 +65,16 @@ fun DeckScreen(
 
     val topItem = if (uiState.hasCategoryAccess) uiState.cards.firstOrNull() else null
     val topCardState = topItem?.let { rememberSwipeCardState(cardKey = it.id) }
+    val exoPlayer = rememberDeckExoPlayer()
+
+    val activeVideoUri = (topItem as? CleanableItem.VideoItem)?.contentUri
+    val inspectedVideo = uiState.inspectedItem as? CleanableItem.VideoItem
+
+    SyncDeckVideoPlayback(
+        player = exoPlayer,
+        activeVideoUri = activeVideoUri,
+        isPausedBySheet = inspectedVideo != null,
+    )
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -64,7 +83,10 @@ fun DeckScreen(
                 queueCount = uiState.queueCount,
                 queueTotalBytes = uiState.queueTotalBytes,
                 sortOrder = uiState.sortOrder,
-                onOpenQueue = onOpenQueue,
+                onOpenQueue = {
+                    exoPlayer.pause()
+                    onOpenQueue()
+                },
                 onSelectSortOrder = viewModel::selectSortOrder,
                 onOpenPermissions = viewModel::openPermissionsSheet,
                 onResetKeepHistory = viewModel::resetKeepHistory,
@@ -113,6 +135,7 @@ fun DeckScreen(
                     else -> SwipeDeck(
                         items = uiState.cards,
                         topCardState = topCardState,
+                        activeVideoPlayer = if (inspectedVideo == null) exoPlayer else null,
                         onSwipedLeft = viewModel::onSwipedLeft,
                         onSwipedRight = viewModel::onSwipedRight,
                         onSwipedUp = viewModel::openDetails,
@@ -142,9 +165,21 @@ fun DeckScreen(
         }
     }
 
-    uiState.inspectedItem?.let { item ->
-        ItemDetailsSheet(
+    when (val item = uiState.inspectedItem) {
+        is CleanableItem.VideoItem -> VideoDetailsPlayerSheet(
+            video = item,
+            player = exoPlayer,
+            onDismiss = viewModel::closeDetails,
+            onExternalViewerMissing = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Не найден внешний видеоплеер")
+                }
+            },
+        )
+        null -> Unit
+        else -> ItemDetailsSheet(
             item = item,
+            exifMetadataReader = exifMetadataReader,
             onDismiss = viewModel::closeDetails,
         )
     }

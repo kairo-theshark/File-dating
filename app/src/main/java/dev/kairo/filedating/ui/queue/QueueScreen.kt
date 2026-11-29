@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,19 +43,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kairo.filedating.data.deleter.AppUninstaller
+import dev.kairo.filedating.data.deleter.FileDeleter
+import dev.kairo.filedating.data.deleter.MediaTrashDeleter
 import dev.kairo.filedating.domain.util.ByteSizeFormatter
 
 /**
- * Confirmation screen listing items queued for deletion with checkboxes and size summary.
+ * Confirmation screen listing queued items with checkboxes, warning banner, and real deletion execution.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueScreen(
     viewModel: QueueViewModel,
+    mediaTrashDeleter: MediaTrashDeleter,
+    fileDeleter: FileDeleter,
+    appUninstaller: AppUninstaller,
     onBack: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val startRealDeletion = rememberDeletionCoordinator(
+        mediaTrashDeleter = mediaTrashDeleter,
+        fileDeleter = fileDeleter,
+        appUninstaller = appUninstaller,
+        onDeletionStarted = { viewModel.setDeleting(true) },
+        onDeletionCompleted = viewModel::onDeletionFinished,
+    )
 
     LaunchedEffect(uiState.statusMessage) {
         val message = uiState.statusMessage ?: return@LaunchedEffect
@@ -67,7 +83,7 @@ fun QueueScreen(
             TopAppBar(
                 title = { Text("Очередь удаления") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, enabled = !uiState.isDeleting) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Назад",
@@ -76,7 +92,10 @@ fun QueueScreen(
                 },
                 actions = {
                     if (uiState.entries.isNotEmpty()) {
-                        TextButton(onClick = viewModel::toggleSelectAll) {
+                        TextButton(
+                            onClick = viewModel::toggleSelectAll,
+                            enabled = !uiState.isDeleting,
+                        ) {
                             Text(if (uiState.allSelected) "Снять все" else "Выбрать все")
                         }
                     }
@@ -100,8 +119,15 @@ fun QueueScreen(
                             PermanentFilesWarningBanner()
                         }
                         Button(
-                            onClick = viewModel::confirmSelectedMockDeletion,
-                            enabled = uiState.selectedCount > 0,
+                            onClick = {
+                                val selectedItems = uiState.entries.filter { it.isSelected }.map { it.item }
+                                if (uiState.hasSelectedFilesWarning) {
+                                    viewModel.showPermanentDeleteDialog()
+                                } else {
+                                    startRealDeletion(selectedItems)
+                                }
+                            },
+                            enabled = uiState.selectedCount > 0 && !uiState.isDeleting,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError,
@@ -110,14 +136,22 @@ fun QueueScreen(
                                 .fillMaxWidth()
                                 .height(52.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteForever,
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                            Text(
-                                text = "Удалить (${uiState.selectedCount}) • ${ByteSizeFormatter.format(uiState.selectedBytes)}",
-                            )
+                            if (uiState.isDeleting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onError,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteForever,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text(
+                                    text = "Удалить (${uiState.selectedCount}) • ${ByteSizeFormatter.format(uiState.selectedBytes)}",
+                                )
+                            }
                         }
                     }
                 }
@@ -166,6 +200,34 @@ fun QueueScreen(
                 }
             }
         }
+    }
+
+    if (uiState.showPermanentDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPermanentDeleteDialog,
+            title = { Text("Подтвердите удаление файлов") },
+            text = {
+                Text(
+                    "Обычные файлы будут удалены с накопителя безвозвратно (минуя корзину). " +
+                        "Фото и видео отправятся в системную корзину Android.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val selectedItems = uiState.entries.filter { it.isSelected }.map { it.item }
+                        startRealDeletion(selectedItems)
+                    },
+                ) {
+                    Text("Удалить", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPermanentDeleteDialog) {
+                    Text("Отмена")
+                }
+            },
+        )
     }
 }
 

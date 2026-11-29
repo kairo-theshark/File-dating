@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.media3.exoplayer.ExoPlayer
 import dev.kairo.filedating.domain.model.CleanableItem
 
 /**
@@ -32,6 +33,7 @@ import dev.kairo.filedating.domain.model.CleanableItem
 fun SwipeDeck(
     items: List<CleanableItem>,
     topCardState: SwipeCardState?,
+    activeVideoPlayer: ExoPlayer?,
     onSwipedLeft: (CleanableItem) -> Unit,
     onSwipedRight: (CleanableItem) -> Unit,
     onSwipedUp: (CleanableItem) -> Unit,
@@ -94,6 +96,7 @@ fun SwipeDeck(
                             item = item,
                             horizontalProgress = topCardState.horizontalProgress,
                             verticalProgress = topCardState.verticalProgress,
+                            activeVideoPlayer = activeVideoPlayer,
                         )
                     }
                 } else {
@@ -112,6 +115,7 @@ fun SwipeDeck(
                             item = item,
                             horizontalProgress = 0f,
                             verticalProgress = 0f,
+                            activeVideoPlayer = null,
                         )
                     }
                 }

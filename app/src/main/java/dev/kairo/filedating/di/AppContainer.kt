@@ -1,6 +1,10 @@
 package dev.kairo.filedating.di
 
 import android.content.Context
+import dev.kairo.filedating.data.deleter.AppUninstaller
+import dev.kairo.filedating.data.deleter.FileDeleter
+import dev.kairo.filedating.data.deleter.MediaTrashDeleter
+import dev.kairo.filedating.data.metadata.ExifMetadataReader
 import dev.kairo.filedating.data.permissions.PermissionChecker
 import dev.kairo.filedating.data.queue.InMemoryDeletionQueueRepository
 import dev.kairo.filedating.data.scanner.AppScanner
@@ -39,4 +43,9 @@ class AppContainer(context: Context) {
         keepHistoryRepository = keepHistoryRepository,
         deletionQueueRepository = deletionQueueRepository,
     )
+
+    val exifMetadataReader: ExifMetadataReader = ExifMetadataReader(applicationContext)
+    val mediaTrashDeleter: MediaTrashDeleter = MediaTrashDeleter(applicationContext)
+    val fileDeleter: FileDeleter = FileDeleter()
+    val appUninstaller: AppUninstaller = AppUninstaller(applicationContext)
 }

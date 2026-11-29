@@ -23,19 +23,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.SubcomposeAsyncImage
 import dev.kairo.filedating.data.coil.AppIconModel
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.util.DateFormatter
 
 /**
- * Visual card container combining preview background, swipe direction stamps, and metadata footer.
+ * Visual card container combining preview/video surface, swipe direction stamps, and metadata footer.
  */
 @Composable
 fun SwipeCardContent(
     item: CleanableItem,
     horizontalProgress: Float,
     verticalProgress: Float,
+    activeVideoPlayer: ExoPlayer?,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -47,7 +49,10 @@ fun SwipeCardContent(
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            CardPreviewBackground(item = item)
+            CardPreviewBackground(
+                item = item,
+                activeVideoPlayer = activeVideoPlayer,
+            )
 
             Box(
                 modifier = Modifier
@@ -84,10 +89,22 @@ fun SwipeCardContent(
 }
 
 @Composable
-private fun CardPreviewBackground(item: CleanableItem) {
+private fun CardPreviewBackground(
+    item: CleanableItem,
+    activeVideoPlayer: ExoPlayer?,
+) {
     when (item) {
         is CleanableItem.PhotoItem -> MediaPreview(model = item.contentUri, item = item)
-        is CleanableItem.VideoItem -> MediaPreview(model = item.contentUri, item = item)
+        is CleanableItem.VideoItem -> {
+            if (activeVideoPlayer != null) {
+                ExoPlayerSurface(
+                    player = activeVideoPlayer,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                MediaPreview(model = item.contentUri, item = item)
+            }
+        }
         is CleanableItem.FileItem -> FallbackPreview(item = item, badgeText = item.extension.uppercase())
         is CleanableItem.AppItem -> AppPreview(item = item)
     }

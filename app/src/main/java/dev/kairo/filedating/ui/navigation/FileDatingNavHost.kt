@@ -44,10 +44,14 @@ fun FileDatingNavHost(appContainer: AppContainer) {
         AppDestination.DECK -> DeckScreen(
             viewModel = deckViewModel,
             permissionChecker = appContainer.permissionChecker,
+            exifMetadataReader = appContainer.exifMetadataReader,
             onOpenQueue = { currentDestination = AppDestination.QUEUE },
         )
         AppDestination.QUEUE -> QueueScreen(
             viewModel = queueViewModel,
+            mediaTrashDeleter = appContainer.mediaTrashDeleter,
+            fileDeleter = appContainer.fileDeleter,
+            appUninstaller = appContainer.appUninstaller,
             onBack = {
                 currentDestination = AppDestination.DECK
                 deckViewModel.refreshPermissionsAndReload()

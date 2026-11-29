@@ -15,23 +15,40 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.kairo.filedating.data.metadata.ExifMetadataReader
+import dev.kairo.filedating.data.metadata.PhotoExifInfo
 import dev.kairo.filedating.domain.model.CleanableItem
 import dev.kairo.filedating.domain.util.ByteSizeFormatter
 import dev.kairo.filedating.domain.util.DateFormatter
 
 /**
- * Modal bottom sheet showing extended metadata when swiping up or tapping info.
+ * Modal bottom sheet showing extended metadata (including EXIF for photos) on swipe-up or info tap.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemDetailsSheet(
     item: CleanableItem,
+    exifMetadataReader: ExifMetadataReader,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var exifInfo by remember(item.id) { mutableStateOf<PhotoExifInfo?>(null) }
+
+    LaunchedEffect(item.id) {
+        exifInfo = if (item is CleanableItem.PhotoItem) {
+            exifMetadataReader.read(item.contentUri)
+        } else {
+            null
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -58,12 +75,7 @@ fun ItemDetailsSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             when (item) {
-                is CleanableItem.PhotoItem -> {
-                    DetailRow("Разрешение", "${item.width} × ${item.height}")
-                    DetailRow("MIME-тип", item.mimeType)
-                    DetailRow("Дата", DateFormatter.formatDateTime(item.relevantTimestampMs))
-                    DetailRow("Путь", item.filePath ?: item.contentUri.toString())
-                }
+                is CleanableItem.PhotoItem -> PhotoDetailsRows(item = item, exif = exifInfo)
                 is CleanableItem.VideoItem -> {
                     DetailRow("Длительность", DateFormatter.formatDuration(item.durationMs))
                     DetailRow("Разрешение", "${item.width} × ${item.height}")
@@ -96,6 +108,25 @@ fun ItemDetailsSheet(
             }
             Spacer(modifier = Modifier.height(4.dp))
         }
+    }
+}
+
+@Composable
+private fun PhotoDetailsRows(
+    item: CleanableItem.PhotoItem,
+    exif: PhotoExifInfo?,
+) {
+    DetailRow("Разрешение", "${item.width} × ${item.height}")
+    DetailRow("MIME-тип", item.mimeType)
+    DetailRow("Дата", DateFormatter.formatDateTime(item.relevantTimestampMs))
+    DetailRow("Путь", item.filePath ?: item.contentUri.toString())
+
+    if (exif != null) {
+        exif.cameraModel?.let { DetailRow("Камера", it) }
+        exif.dateTaken?.let { DetailRow("Снято (EXIF)", it) }
+        val exposure = listOfNotNull(exif.aperture, exif.iso).joinToString(" • ")
+        if (exposure.isNotBlank()) DetailRow("Экспозиция", exposure)
+        if (exif.hasGps) DetailRow("Геометка", "Присутствует в EXIF")
     }
 }
 
